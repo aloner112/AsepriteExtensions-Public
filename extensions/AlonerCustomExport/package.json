@@ -1,0 +1,10 @@
+{
+  "name": "aloner-custom-export",
+  "displayName": "Aloner's Custom Export",
+  "description": "Export selected animation tags and layer trees.",
+  "version": "0.1.0",
+  "author": { "name": "Aloner" },
+  "publisher": "aloner",
+  "categories": ["Scripts"],
+  "contributes": { "scripts": [{ "path": "./main.lua" }] }
+}

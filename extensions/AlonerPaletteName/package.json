@@ -1,0 +1,10 @@
+{
+  "name": "aloner-palette-name",
+  "displayName": "Palette name by Aloner",
+  "description": "Group, annotate and pick palette entries.",
+  "version": "0.4.1",
+  "author": { "name": "Aloner" },
+  "publisher": "aloner",
+  "categories": ["Scripts"],
+  "contributes": { "scripts": [{ "path": "./main.lua" }] }
+}

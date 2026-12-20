@@ -1,0 +1,118 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Update Aseprite Types",
+            "type": "process",
+            "command": "gh",
+            "args": [
+                // 省略版本標籤，直接下載最新 Release 的型別定義。
+                "release", "download",
+                "--repo", "Tsukina-7mochi/aseprite-type-definition",
+                "--pattern", "aseprite.lua",
+                "--dir", "types/aseprite",
+                // 每次開啟專案都覆寫同名檔案。
+                "--clobber"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "runOptions": { "runOn": "folderOpen" },
+            "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "Test Sequence",
+            // 讓 VS Code 直接啟動 Windows PowerShell，不受預設 Shell 設定影響。
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                // 啟動時略過 PowerShell 個人設定，避免自訂函式或別名影響測試。
+                "-NoProfile",
+
+                // 將後續引數合併成一段 PowerShell 指令，分號用來分隔各個步驟。
+                "-Command",
+
+                // 遇到 PowerShell 錯誤時停止執行，例如找不到 Aseprite 執行檔。
+                "$ErrorActionPreference = 'Stop';",
+
+                // & 呼叫指定的執行檔，路徑含空格也能使用。
+                // $env:ASEPRITE_EXE 讀取下方 options.env 提供的路徑。
+                // -b 讓 Aseprite 以批次模式執行，不開啟繪圖介面。
+                // --script 指定要執行的 Lua 檔案。
+                // | 將 Aseprite 的標準輸出傳給 Out-Host，讓終端機顯示 print() 日誌。
+                "& $env:ASEPRITE_EXE -b --script tests/test_sequence.lua | Out-Host;",
+
+                // $LASTEXITCODE 保存 Aseprite 的結束代碼。
+                // exit 將代碼傳回 VS Code，0 表示成功，非 0 表示失敗。
+                "exit $LASTEXITCODE"
+            ],
+            "options": {
+                // 從專案根目錄執行，讓 tests/ 下的相對路徑能正確解析。
+                "cwd": "${workspaceFolder}",
+                // VS Code 從 .vscode/settings.json 讀取 aseprite.executable。
+                // 只將路徑傳給此工作與子程序，不修改 Windows 環境變數。
+                "env": { "ASEPRITE_EXE": "${config:aseprite.executable}" }
+            },
+            // 設為預設測試，執行 Tasks: Run Test Task 時會選用此工作。
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "presentation": {
+                // 每次執行都顯示終端機。
+                "reveal": "always",
+                // 重複使用此工作專屬的終端機，避免混入其他工作的日誌。
+                "panel": "dedicated",
+                // 執行前清除上一次的輸出。
+                "clear": true
+            },
+            // 不將終端機文字解析為 Problems 面板的診斷項目。
+            "problemMatcher": []
+        },
+        {
+            "label": "Test Aseprite Log",
+            // 讓 VS Code 直接啟動 Windows PowerShell，不受預設 Shell 設定影響。
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                // 啟動時略過 PowerShell 個人設定，避免自訂函式或別名影響測試。
+                "-NoProfile",
+
+                // 將後續引數合併成一段 PowerShell 指令，分號用來分隔各個步驟。
+                "-Command",
+
+                // 遇到 PowerShell 錯誤時停止執行，例如找不到 Aseprite 執行檔。
+                "$ErrorActionPreference = 'Stop';",
+
+                // & 呼叫指定的執行檔，路徑含空格也能使用。
+                // $env:ASEPRITE_EXE 讀取下方 options.env 提供的路徑。
+                // -b 讓 Aseprite 以批次模式執行，不開啟繪圖介面。
+                // --script 指定要執行的 Lua 檔案。
+                // | 將 Aseprite 的標準輸出傳給 Out-Host，讓終端機顯示 print() 日誌。
+                "& $env:ASEPRITE_EXE -b --script tests/test_log.lua | Out-Host;",
+
+                // $LASTEXITCODE 保存 Aseprite 的結束代碼。
+                // exit 將代碼傳回 VS Code，0 表示成功，非 0 表示失敗。
+                "exit $LASTEXITCODE"
+            ],
+            "options": {
+                // 從專案根目錄執行，讓 tests/ 下的相對路徑能正確解析。
+                "cwd": "${workspaceFolder}",
+                // VS Code 從 .vscode/settings.json 讀取 aseprite.executable。
+                // 只將路徑傳給此工作與子程序，不修改 Windows 環境變數。
+                "env": { "ASEPRITE_EXE": "${config:aseprite.executable}" }
+            },
+            // 歸入測試群組，可從 Tasks: Run Task 選擇此日誌測試。
+            "group": "test",
+            "presentation": {
+                // 每次執行都顯示終端機。
+                "reveal": "always",
+                // 重複使用此工作專屬的終端機，避免混入其他工作的日誌。
+                "panel": "dedicated",
+                // 執行前清除上一次的輸出。
+                "clear": true
+            },
+            // 不將終端機文字解析為 Problems 面板的診斷項目。
+            "problemMatcher": []
+        }
+    ]
+}

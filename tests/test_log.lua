@@ -1,0 +1,6 @@
+print("[START] Aseprite log test")
+assert(app and app.version, "Run this test with Aseprite")
+print("[INFO] Aseprite " .. tostring(app.version))
+print("[INFO] " .. _VERSION)
+print("Aloner Test")
+print("[PASS] Aseprite log test")

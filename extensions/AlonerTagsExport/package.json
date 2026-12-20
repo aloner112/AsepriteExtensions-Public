@@ -1,0 +1,10 @@
+{
+  "name": "aloner-tags-export",
+  "displayName": "Tags Export by Aloner",
+  "description": "Export selected tags as GIF, PNG sequences or WebP.",
+  "version": "0.1.0",
+  "author": { "name": "Aloner" },
+  "publisher": "aloner",
+  "categories": ["Scripts"],
+  "contributes": { "scripts": [{ "path": "./main.lua" }] }
+}

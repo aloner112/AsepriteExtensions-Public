@@ -1,0 +1,36 @@
+# Lua 編譯產物
+luac.out
+*.luac
+
+# LuaRocks 套件
+*.src.rock
+*.rock
+
+# Aseprite 外掛打包產物
+dist/
+*.aseprite-extension
+
+# Python 快取
+__pycache__/
+*.pyc
+
+# Python 虛擬環境
+.venv/
+
+# 作業系統產生的檔案
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# 共用測試與下載工作，保留其他 VS Code 本機設定
+/.vscode/*
+!/.vscode/tasks.json
+
+# GitHub CLI 下載的第三方型別定義
+/types/aseprite/
+
+# Codex 本機設定
+/.codex/config.toml
+
+# 開發工具產生的除錯日誌
+/debug.log
