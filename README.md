@@ -8,7 +8,7 @@
 
 ## 外掛
 
-- [Palette name by Aloner](extensions/AlonerPaletteName/README.md) 提供色票註解、分組、吸色定位、全文件查色、同色選取與未使用色票清理（0.4.1 預覽版）。
+- [Palette name by Aloner](extensions/AlonerPaletteName/README.md) 提供色票註解、分組、吸色定位、全文件查色與換色、同色選取與未使用色票清理（0.5.0 預覽版）。
 
 - [Aloner's Custom Export](extensions/AlonerCustomExport/README.md)：多 Tag、多圖層動畫 GIF 匯出（0.1.0 預覽版）。
 - [Tags Export by Aloner](extensions/AlonerTagsExport/README.md)：合併或分開輸出指定 Tag，支援 GIF、PNG 序列與 WebP（0.1.0 預覽版）。

@@ -1,4 +1,4 @@
--- Aseprite 1.3.18.7 文件操作。audit 查色，reveal 定位選取，removeUnused 整理色盤。
+-- Aseprite 1.3.18.7 文件操作。write 寫入或全文件換色，audit 查色，reveal 定位選取，removeUnused 整理色盤。
 local M = {}
 -- 命名空間配合 package.json，保留舊版 note 欄位並加入命名時的色盤快照。
 local namespace = "aloner/aloner-palette-name"
@@ -103,17 +103,6 @@ function M.rename(sprite, index, name)
   local entries = M.read(sprite)
   entries[index+1].name = name
   app.transaction("編輯色票名稱", function() storeNames(sprite, entries) end)
-end
-
--- 傳入文件、原始索引和已確認的顏色，僅替換該色票。無回傳值。
-function M.write(sprite, index, color)
-  local entries = M.read(sprite)
-  app.transaction("寫入色票並保留名稱", function()
-    local palette = sprite.palettes[1]
-    palette:setColor(index, color)
-    entries[index+1].pixel = palette:getColor(index).rgbaPixel
-    storeNames(sprite, entries)
-  end)
 end
 
 -- 依文件模式和色票回傳像素值。索引模式須區分同色的不同索引。
@@ -298,14 +287,14 @@ function M.reveal(sprite, item)
   return false
 end
 
--- 依索引對照表建立重編後的影像副本，無須改動時回傳 nil。
-local function remapped(image, map)
+-- 依像素對照表建立影像副本，無須改動時回傳 nil。只有 RGB 局部對照允許略過未列出的值。
+local function remapped(image, map, partial)
   local copy
   for it in image:pixels() do
     local old = it()
     local new = map[old]
-    if not new then error("存在無法對應的像素索引 #" .. old) end
-    if new ~= old then
+    if new == nil and not partial then error("存在無法對應的像素索引 #" .. old) end
+    if new ~= nil and new ~= old then
       copy = copy or image:clone()
       copy:drawPixel(it.x, it.y, new)
     end
@@ -313,14 +302,15 @@ local function remapped(image, map)
   return copy
 end
 
--- 傳入索引文件和舊到新索引對照表，保留連結圖格及磚塊庫的顏色。無回傳值。
+-- 傳入文件和像素對照表。連結圖格只更新一次，磚塊圖層須改磚塊庫而非圖塊編號。無回傳值。
 local function remapImages(sprite, map)
+  local partial = sprite.colorMode == ColorMode.RGB
   local seen = {}
   for _, cel in ipairs(sprite.cels) do
     local image = cel.image
     if not cel.layer.isTilemap and not seen[image.id] then
       seen[image.id] = true
-      local copy = remapped(image, map)
+      local copy = remapped(image, map, partial)
       if copy then image:drawImage(copy, Point(0, 0), 255, BlendMode.SRC) end
     end
   end
@@ -328,11 +318,29 @@ local function remapImages(sprite, map)
     local i = 1
     while tileset:tile(i) do
       local tile = tileset:tile(i)
-      local copy = remapped(tile.image, map)
+      local copy = remapped(tile.image, map, partial)
       if copy then tile.image = copy end
       i = i+1
     end
   end
+end
+
+-- 傳入文件、原始索引、新色和是否同步替換 RGB 像素。色票、註解對照與影像可一起復原，無回傳值。
+function M.write(sprite, index, color, replacePixels)
+  local entries = M.read(sprite)
+  local entry = entries[index+1]
+  local replace = replacePixels and sprite.colorMode == ColorMode.RGB
+  local label = replace and "寫入色票並替換全文件同色像素" or "寫入色票並保留名稱"
+  app.transaction(label, function()
+    local palette = sprite.palettes[1]
+    palette:setColor(index, color)
+    local newPixel = palette:getColor(index).rgbaPixel
+    if replace and entry.pixel ~= newPixel then
+      remapImages(sprite, {[entry.pixel]=newPixel})
+    end
+    entry.pixel = newPixel
+    storeNames(sprite, entries)
+  end)
 end
 
 -- 傳入目前文件和確認過的未使用色票清單。重新檢查使用情形，回傳刪除數量或 nil 與原因。

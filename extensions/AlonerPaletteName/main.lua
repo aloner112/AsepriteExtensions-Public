@@ -197,16 +197,32 @@ local function edit(ev)
   end
 end
 
--- 每次覆寫前確認原始索引與名稱，傳入目標色票，無回傳值。
+-- 傳入顏色，回傳含透明度的十六進位色碼，方便核對替換方向。
+local function hexColor(color)
+  return string.format("#%02X%02X%02X%02X", color.red, color.green, color.blue, color.alpha)
+end
+
+-- 傳入目標色票。只有 RGB 色盤外前景色才提供全文件替換，關閉對話框等同取消，無回傳值。
 local function confirmWrite(entry)
   local color = app.fgColor
   local message = "將前景色寫入 #" .. entry.index .. " " .. entry.name .. "？"
-  if sprite.colorMode == ColorMode.INDEXED then
+  local buttons = {"寫入", "取消"}
+  local offerReplace = sprite.colorMode == ColorMode.RGB and match(color) == nil
+  if offerReplace then
+    message = {
+      "寫入色票 #" .. entry.index .. " " .. entry.name,
+      "舊色 " .. hexColor(entry.color) .. " → 新色 " .. hexColor(color),
+      "要一併替換整份文件中的舊色嗎？",
+      "包含所有影格、隱藏圖層與磚塊庫，透明度也須相同。"
+    }
+    buttons = {"寫入並全部替換", "只改色票", "取消"}
+  elseif sprite.colorMode == ColorMode.INDEXED then
     message = message .. " 所有使用此索引的像素都會換色。"
   end
-  local answer = app.alert{title=title, text=message, buttons={"寫入", "取消"}}
-  if answer == 1 and not refresh(false) and entries[entry.index+1] == entry then
-    actions.write(sprite, entry.index, color)
+  local answer = app.alert{title=title, text=message, buttons=buttons}
+  if answer ~= 1 and not (offerReplace and answer == 2) then return end
+  if not refresh(false) and entries[entry.index+1] == entry then
+    actions.write(sprite, entry.index, color, offerReplace and answer == 1)
     app.refresh()
     refresh(true)
   end

@@ -53,6 +53,7 @@ local mock = {
 }
 -- 隔離 Aseprite 全域物件，避免更動實際文件或顏色。
 local env = setmetatable({
+  ColorMode={RGB=1, INDEXED=2, GRAY=3},
   app=appMock, Dialog=function() return dialog end,
   Timer=function(spec)
     tick = spec.ontick
@@ -95,6 +96,34 @@ end
 check(336, 11)
 check(490, 17)
 check(192, 5)
+-- 用同一個寫入按鈕驗證三種回覆、關閉視窗及不應出現全文件替換的情境。
+local written
+appMock.refresh = noop
+entries[1].color = {red=1, green=0, blue=0, alpha=0}
+-- 檢查傳入文件的目標索引、前景色與替換旗標，記錄寫入模式，無回傳值。
+function mock.write(_, index, color, replace)
+  assert(index == 0 and color == appMock.fgColor)
+  written = replace
+end
+-- 傳入色彩模式、前景值、模擬回覆與預期按鈕數，回傳是否換色，nil 表示未寫入。
+local function clickWrite(mode, pixel, answer, buttons)
+  written = nil
+  appMock.sprite.colorMode = mode
+  appMock.fgColor = {index=0, rgbaPixel=pixel, red=20, green=30, blue=40, alpha=128}
+  appMock.alert = function(spec)
+    assert(#spec.buttons == buttons)
+    return answer
+  end
+  canvas.onmousedown{x=260, y=55, button=1}
+  return written
+end
+assert(clickWrite(env.ColorMode.RGB, 91, 1, 3) == true)
+assert(clickWrite(env.ColorMode.RGB, 91, 2, 3) == false)
+assert(clickWrite(env.ColorMode.RGB, 91, 3, 3) == nil)
+assert(clickWrite(env.ColorMode.RGB, 91, 0, 3) == nil)
+assert(clickWrite(env.ColorMode.RGB, 2, 1, 2) == false)
+assert(clickWrite(env.ColorMode.INDEXED, 91, 1, 2) == false)
+assert(clickWrite(env.ColorMode.GRAY, 91, 2, 2) == nil)
 -- 兩種定位均不關窗，點未使用色票的文字也不能誤刪。
 appMock.fgColor = {index=0, rgbaPixel=1}
 appMock.alert = function() return 1 end
