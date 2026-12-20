@@ -119,7 +119,7 @@ assert(rgb.selection.bounds.x == 0 and rgb.selection.bounds.width == 1)
 -- 第二影格的隱藏圖層也要計入，重複像素只列一次。
 local hidden = rgb:newLayer()
 hidden.isVisible = false
-local frame = rgb:newEmptyFrame()
+local frame = rgb:newEmptyFrame(2)
 local extra = rgb:newCel(hidden, frame)
 local other = Color{r=7,g=9,b=21,a=37}
 extra.image:drawPixel(0, 0, other.rgbaPixel)
@@ -140,13 +140,13 @@ local sibling = rgb:newLayer()
 sibling.parent = group
 group.isVisible = false
 sibling.isVisible = false
-local second = rgb:newCel(sibling, 1)
+local second = rgb:newCel(sibling, rgb.frames[1])
 second.image:drawPixel(2, 0, red.rgbaPixel)
 extra.image:drawPixel(2, 0, red.rgbaPixel)
 app.frame = 2
 assert(actions.reveal(rgb, result[2][1]))
 assert(app.frame.frameNumber == 1 and group.isVisible and sibling.isVisible)
-assert(rgb.selection.bounds.width == 3 and not rgb.selection:contains(Point(1, 0)))
+assert(rgb.selection.bounds.width == 3 and not rgb.selection:contains(1, 0))
 local unused = result[3]
 assert(actions.removeUnused(rgb, {unused[1]}) == 1)
 assert(#actions.read(rgb) == #unused+#result[2]-1)
@@ -165,11 +165,13 @@ original:drawPixel(0, 0, old.rgbaPixel)
 original:drawPixel(1, 0, similar.rgbaPixel)
 local invisible = artwork:newLayer()
 invisible.isVisible = false
-local later = artwork:newCel(invisible, artwork:newEmptyFrame())
+local later = artwork:newCel(invisible, artwork:newEmptyFrame(2))
 later.image:drawPixel(2, 0, old.rgbaPixel)
 local library = artwork:newTileset(Rectangle(0, 0, 2, 2), 2)
 local pattern = Image(2, 2)
-pattern:clear(old.rgbaPixel)
+for pixel in pattern:pixels() do
+  pixel(old.rgbaPixel)
+end
 library:tile(1).image = pattern
 artwork.selection = Selection(Rectangle(1, 0, 1, 1))
 -- 傳入預期色票與像素顏色，確認未選中的重複色票、不同透明度及選區均保留，無回傳值。
@@ -225,7 +227,9 @@ assert(#actions.read(indexed) == #before)
 image:drawPixel(0, 0, 2)
 local tileset = indexed:newTileset(Rectangle(0, 0, 2, 2), 2)
 local tile = Image(2, 2, ColorMode.INDEXED)
-tile:clear(6)
+for pixel in tile:pixels() do
+  pixel(6)
+end
 tileset:tile(1).image = tile
 assert(actions.removeUnused(indexed, actions.audit(indexed, before)[3]))
 local after = actions.read(indexed)

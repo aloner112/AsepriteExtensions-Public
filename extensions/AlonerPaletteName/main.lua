@@ -181,6 +181,7 @@ local function edit(ev)
   local entry = hit(ev)
   if not entry or not entry.index then return end
   local dialog = Dialog("編輯註解 #" .. entry.index)
+  if not dialog then return end
   dialog:label{text="範例  [莉娜]膚色-1亮色　留白可清除"}
   dialog:newrow()
   dialog:entry{id="note", text=entry.name, focus=true}
@@ -362,6 +363,7 @@ local function audit()
   local source, snapshot = sprite, entries
   local lists = actions.audit(source, snapshot)
   local dialog = Dialog{title="全文件查色", resizeable=true, onclose=function() auditWindow = nil end}
+  if not dialog then return end
   auditWindow = dialog
   local tab, start, capacity = 1, 1, 12
   local selected, canvasWidth, footer
@@ -499,6 +501,8 @@ local function toggle()
   end
   first, sorted = 1, false
   window = Dialog{title=title, resizeable=true, onclose=close}
+  -- Aseprite 無圖形介面時無法建立對話框，也不應啟動事件監聽和計時器。
+  if not window then return end
   lastHint = defaultHint
   window:button{text="全文件查色", onclick=audit}
   window:button{text="切換排序", onclick=sortView}

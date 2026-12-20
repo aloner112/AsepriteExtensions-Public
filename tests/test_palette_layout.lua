@@ -153,6 +153,7 @@ assert(#removed == 1 and removed[1] == entries[3])
 pick(3, 400, 300)
 assert(#removed == 2)
 -- 兩窗開啟，模擬連續縮放與大量前後景通知。舊查色結果不得直接套用至新色盤。
+assert(tick, "主面板未註冊計時器回呼")
 reads, scans, paints = 0, 0, 0
 for step = 1, 100 do
   local size = 2 + math.abs(50-step)%26
