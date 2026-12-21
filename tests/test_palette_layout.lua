@@ -59,7 +59,7 @@ local env = setmetatable({
     tick = spec.ontick
     return {start=noop}
   end,
-  Color=function(spec) return spec end, Rectangle=noop, MouseButton={LEFT=1},
+  Color=function(spec) return spec end, Rectangle=noop, MouseButton={LEFT=1, RIGHT=2},
   dofile=function(file)
     if file == path .. "/actions.lua" then
       return mock
@@ -95,6 +95,29 @@ local function check(height, expected)
 end
 check(336, 11)
 check(490, 17)
+check(192, 5)
+-- 拖曳到最底、放開、移動與點軌道回頂；筆尖碰到捲軸不應觸發右側按鈕。
+canvas.onmousedown{x=330, y=28, button=1}
+canvas.onmousemove{x=300, y=210}
+canvas.onmouseup{button=1}
+canvas.onmousemove{x=330, y=25}
+canvas.onmousedown{x=180, y=154, button=1}
+assert(appMock.fgColor.index == 29)
+canvas.onmousedown{x=330, y=25, button=1}
+canvas.onmouseup{button=1}
+canvas.onmousedown{x=5, y=55, button=2}
+assert(appMock.bgColor.index == 0 and appMock.fgColor.index == 29)
+-- 雙擊名稱第一下選色，第二下開啟編輯；取消命名後保留選色。
+local editTitle
+local originalDialog = env.Dialog
+env.Dialog = function(title)
+  editTitle = title
+  return {label=noop, newrow=noop, entry=noop, button=noop, show=noop, data={ok=false}}
+end
+canvas.onmousedown{x=110, y=79, button=1}
+canvas.ondblclick{x=110, y=79, button=1}
+assert(editTitle == "編輯註解 #1" and appMock.fgColor.index == 1)
+env.Dialog = originalDialog
 check(192, 5)
 -- 用同一個寫入按鈕驗證三種回覆、關閉視窗及不應出現全文件替換的情境。
 local written
@@ -152,6 +175,18 @@ pick(3, 440, 28)
 assert(#removed == 1 and removed[1] == entries[3])
 pick(3, 400, 300)
 assert(#removed == 2)
+-- 查色清單只有一列可見時，右側捲軸與刪除按鈕仍應分開。
+removed = nil
+gc.height = 48
+pick(3, 450, 3)
+results.onmousemove{x=450, y=23}
+results.onmouseup{button=1}
+assert(not removed)
+results.onpaint{context=gc}
+results.onmousedown{x=410, y=10, button=1}
+assert(removed, "捲動後未命中刪除按鈕")
+assert(#removed == 1 and removed[1] == entries[3])
+gc.height = 312
 -- 兩窗開啟，模擬連續縮放與大量前後景通知。舊查色結果不得直接套用至新色盤。
 assert(tick, "主面板未註冊計時器回呼")
 reads, scans, paints = 0, 0, 0

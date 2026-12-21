@@ -1,9 +1,12 @@
 -- Palette name by Aloner，適用 Windows Aseprite 1.3.18.7。
--- init 載入 model 與 actions，toggle 開關浮動視窗，refresh 同步文件與顏色，paint 繪製色票。
+-- init 載入 model 與 actions，toggle 開關浮動視窗，refresh 同步文件與顏色，paint 與 audit 共用捲軸。
 local model, actions
 local title = "Palette name by Aloner"
 -- 座標使用 Dialog 畫布單位，按鈕靠右，保留左方標記、色塊與索引。
 local rowHeight, buttonWidth = 24, 48
+-- 捲軸保留足夠的筆尖操作寬度，兩個視窗分別記錄自己的拖曳位置。
+local barWidth = 20
+local paletteBar = {}
 local window, timer, sprite
 -- 非模態查色視窗隨主面板關閉，避免保留失效的文件參照。
 local auditWindow
@@ -12,7 +15,7 @@ local folded, sorted = {empty=true}, false
 local first, count, width = 1, 12, 340
 local fg, bg
 -- 固定畫布上的提示文字與顏色事件代碼，關閉時解除監聽。
-local defaultHint = "左鍵前景 · 右鍵背景 · 雙擊名稱編輯"
+local defaultHint = "點列選前景 · 右鍵背景 · 雙擊名稱編輯"
 local lastHint, frontListener, backListener
 -- 顏色事件只記錄最後一次變更。每 50 毫秒檢查一次，平時每六次才讀取完整色盤。
 local pendingColor, observedSize
@@ -91,6 +94,48 @@ local function box(gc, x, y, w, h, color)
   gc:fillRect(Rectangle(x, y, w, h))
 end
 
+-- 傳入繪圖環境、捲軸狀態、頂端、可見列數、總列數及首列，回傳清單可用寬度。
+local function drawBar(gc, bar, top, visible, total, start)
+  if visible < 1 or total <= visible then
+    bar.x, bar.grab = nil, nil
+    return gc.width
+  end
+  local height = visible*rowHeight
+  -- 即使只有一列也要留出滑動距離，長清單則避免滑塊縮成細線。
+  local thumb = math.min(height-8, math.max(rowHeight, math.floor(height*visible/total)))
+  bar.x, bar.top, bar.height = gc.width-barWidth, top, height
+  bar.range, bar.travel = total-visible, height-thumb
+  -- 保留未取整的位置，避免超長清單在筆尖剛按下時就跳到相鄰列。
+  bar.position = top + (start-1)*bar.travel/bar.range
+  bar.y = math.floor(bar.position+0.5)
+  box(gc, bar.x, top, barWidth, height, rgb(25, 26, 33))
+  box(gc, bar.x+2, bar.y, barWidth-4, thumb, rgb(134, 145, 166))
+  return bar.x
+end
+
+-- 傳入捲軸與按下事件。點滑塊保留落筆位置，點軌道以中心跳轉，回傳是否攔截點擊。
+local function pressBar(bar, ev)
+  bar.grab = nil
+  if not bar.x or ev.x < bar.x or ev.y < bar.top or ev.y >= bar.top+bar.height then
+    return false
+  end
+  if ev.button == MouseButton.LEFT then
+    local thumb = bar.height-bar.travel
+    if ev.y >= bar.y and ev.y < bar.y+thumb then
+      bar.grab = ev.y-bar.position
+    else
+      bar.grab = thumb//2
+    end
+  end
+  return true
+end
+
+-- 依捲軸和筆尖高度回傳目標首列，拖出軌道時停在清單端點。
+local function dragRow(bar, y)
+  local offset = math.max(0, math.min(bar.travel, y-bar.top-bar.grab))
+  return 1 + math.floor(offset*bar.range/bar.travel+0.5)
+end
+
 -- 傳入繪圖環境、文字、左緣、列頂與可用寬度，裁切長文字，無回傳值。
 local function text(gc, value, x, y, space)
   if space <= 0 then return end
@@ -147,12 +192,12 @@ end
 local function paint(ev)
   local gc = ev.context
   -- 只有這張畫布參與垂直伸縮，頂端索引與底部提示各保留一列。
-  width = gc.width
   count = math.max(0, gc.height//rowHeight - 2)
   clamp()
-  box(gc, 0, 0, width, gc.height, rgb(37, 38, 46))
+  box(gc, 0, 0, gc.width, gc.height, rgb(37, 38, 46))
+  width = drawBar(gc, paletteBar, rowHeight, count, #rows, first)
   paintStatus(ev)
-  text(gc, lastHint, 4, gc.height-rowHeight, width-8)
+  text(gc, lastHint, 4, gc.height-rowHeight, gc.width-8)
   if not sprite and count > 0 then
     text(gc, "請開啟作品", 8, rowHeight, width-8)
   end
@@ -229,8 +274,21 @@ local function confirmWrite(entry)
   end
 end
 
--- 依事件座標分派收合、吸色、寫入與選取，無回傳值。按名稱不改前景色。
+-- 依筆尖高度捲動主清單，跨列才重繪，無回傳值。
+local function dragPalette(y)
+  local target = dragRow(paletteBar, y)
+  if target == first then return end
+  first = target
+  clamp()
+  window:repaint()
+end
+
+-- 傳入按下事件，先攔截捲軸，再分派收合、選色和按鈕。雙擊名稱的第一下也會選色。
 local function click(ev)
+  if pressBar(paletteBar, ev) then
+    if paletteBar.grab then dragPalette(ev.y) end
+    return
+  end
   if ev.y < rowHeight then
     clickStatus(ev)
     return
@@ -242,7 +300,7 @@ local function click(ev)
       folded[entry.key] = not folded[entry.key]
       rebuild()
     end
-  elseif ev.x < 55 then
+  elseif ev.x < width-2*buttonWidth then
     if ev.button == MouseButton.LEFT then
       app.fgColor = Color{index=entry.index}
     elseif ev.button == MouseButton.RIGHT then
@@ -271,9 +329,15 @@ end
 
 -- 依滑鼠所在位置顯示按鈕說明。傳入移動事件，無回傳值。
 local function hint(ev)
+  if paletteBar.grab then
+    dragPalette(ev.y)
+    return
+  end
   local message
   if ev.y < rowHeight or ev.y >= (count+1)*rowHeight then
     message = defaultHint
+  elseif ev.x >= width then
+    message = "拖曳滑塊捲動 · 點擊軌道跳轉"
   elseif ev.x >= width-buttonWidth then
     message = "選取同色像素 · Shift 加 · Alt 減 · 兩鍵交集"
   elseif ev.x >= width-2*buttonWidth then
@@ -289,6 +353,7 @@ end
 
 -- 關閉時停止輪詢並釋放文件參照，無參數與回傳值。
 local function close()
+  paletteBar = {}
   if auditWindow then auditWindow:close() end
   if frontListener then app.events:off(frontListener) end
   if backListener then app.events:off(backListener) end
@@ -366,6 +431,7 @@ local function audit()
   if not dialog then return end
   auditWindow = dialog
   local tab, start, capacity = 1, 1, 12
+  local resultsBar = {}
   local selected, canvasWidth, footer
   local deleteWidth = 116
   local names = {"色盤外", "已用未命名", "未使用"}
@@ -409,10 +475,11 @@ local function audit()
     capacity = math.max(0, footer//rowHeight)
     start = math.max(1, math.min(start, #list-math.max(1, capacity)+1))
     box(gc, 0, 0, gc.width, gc.height, rgb(37, 38, 46))
+    local listWidth = drawBar(gc, resultsBar, 0, capacity, #list, start)
     if #list == 0 then text(gc, "沒有符合的顏色", 8, 0, gc.width-8) end
     for i = start, math.min(#list, start+capacity-1) do
       local item, y = list[i], (i-start)*rowHeight
-      local label, edge = item.label, gc.width
+      local label, edge = item.label, listWidth
       if selected == item then box(gc, 0, y, edge, rowHeight, rgb(38, 93, 110)) end
       if item.index then label = "#" .. item.index .. "  " .. item.name end
       if item.color then
@@ -438,9 +505,22 @@ local function audit()
     text(gc, summary, 4, footer, tab == 3 and gc.width-248 or gc.width-8)
   end
 
-  -- 傳入滑鼠事件，分派定位、單筆及批次刪除；保持視窗開啟。無回傳值。
+  -- 傳入滑鼠移動事件，拖曳清單時只更新可見列，無回傳值。
+  local function dragResults(ev)
+    if not resultsBar.grab then return end
+    local target = dragRow(resultsBar, ev.y)
+    if target == start then return end
+    start = target
+    dialog:repaint()
+  end
+
+  -- 傳入滑鼠事件，分派捲軸、定位、單筆及批次刪除；保持視窗開啟。無回傳值。
   local function pickResult(ev)
     if ev.button ~= MouseButton.LEFT or ev.y < 0 or not footer then return end
+    if pressBar(resultsBar, ev) then
+      dragResults(ev)
+      return
+    end
     refresh(false)
     if source ~= sprite or not same(snapshot, entries) then
       reload()
@@ -454,7 +534,7 @@ local function audit()
     if ev.y >= capacity*rowHeight then return end
     local item = lists[tab][start+ev.y//rowHeight]
     if not item then return end
-    if tab == 3 and ev.x >= canvasWidth-deleteWidth then
+    if tab == 3 and ev.x >= (resultsBar.x or canvasWidth)-deleteWidth then
       remove({item})
       return
     end
@@ -486,7 +566,8 @@ local function audit()
   end
   dialog:newrow()
   dialog:canvas{id="results", width=460, height=13*rowHeight, hexpand=true, vexpand=true,
-    onpaint=drawResults, onmousedown=pickResult, onwheel=scrollResults}
+    onpaint=drawResults, onmousedown=pickResult, onwheel=scrollResults,
+    onmousemove=dragResults, onmouseup=function() resultsBar.grab = nil end}
   dialog:newrow()
   dialog:button{text="重新查色", onclick=reload}
   dialog:button{text="關閉"}
@@ -510,7 +591,8 @@ local function toggle()
   window:newrow()
   window:canvas{
     id="palette", width=340, height=rowHeight*14, hexpand=true, vexpand=true,
-    onpaint=paint, onmousedown=click, ondblclick=edit, onwheel=wheel, onmousemove=hint
+    onpaint=paint, onmousedown=click, ondblclick=edit, onwheel=wheel, onmousemove=hint,
+    onmouseup=function() paletteBar.grab = nil end
   }
   window:show{wait=false}
   refresh(true)
