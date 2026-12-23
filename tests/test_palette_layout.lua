@@ -214,4 +214,74 @@ listeners.fgcolorchange()
 local previous = reads
 tick()
 assert(reads == previous+1)
+-- 模擬多個非模態視窗，逐一記錄群組標題、畫布、移回按鈕及關閉事件。
+local children = {}
+env.Dialog = function(spec)
+  local child = {newrow=noop, show=noop, repaint=noop}
+  children[spec.title] = child
+  -- 取得該群組畫布設定，無回傳值。
+  function child:canvas(options)
+    self.list = options
+  end
+  -- 保存移回按鈕的回呼，無回傳值。
+  function child:button(options)
+    assert(options.text == "在主視窗顯示")
+    self.restore = options.onclick
+  end
+  -- 模擬關閉並檢查是否重複關閉，無回傳值。
+  function child:close()
+    assert(not self.closed)
+    self.closed = true
+    spec.onclose()
+  end
+  return child
+end
+
+-- 以新的作品重設主清單，讓兩個群組與未分類依序出現。
+local palette = {
+  {index=0, name="[莉娜]膚色", pixel=1, color=entries[1].color},
+  {index=1, name="[莉娜]髮色", pixel=2},
+  {index=2, name="[瑟琳]膚色", pixel=3},
+  {index=3, name="共用白色", pixel=4}
+}
+appMock.sprite = {palettes={palette}, colorMode=env.ColorMode.INDEXED}
+tick()
+gc.width = 340
+-- 依列號點擊主面板群組按鈕，無回傳值。
+local function pressGroup(row)
+  canvas.onpaint{context=gc}
+  canvas.onmousedown{x=260, y=row*24+5, button=1}
+end
+pressGroup(1)
+pressGroup(2)
+pressGroup(3)
+local lina = children["莉娜"]
+local other = children["瑟琳"]
+local common = children["未分類"]
+assert(lina and other and common)
+lina.list.onpaint{context=gc}
+lina.list.onmousedown{x=70, y=53, button=2}
+assert(appMock.bgColor.index == 1)
+other.list.onmousedown{x=70, y=29, button=1}
+assert(appMock.fgColor.index == 2)
+written = nil
+lina.list.onmousedown{x=260, y=29, button=1}
+assert(written == false)
+-- 驗證獨立視窗將色票和修飾鍵傳給原本的選取操作，回傳成功。
+function mock.selectPixels(_, _, entry, shift, alt)
+  assert(shift and alt)
+  mock.selected = entry
+  return true
+end
+lina.list.onmousedown{x=310, y=53, button=1, shiftKey=true, altKey=true}
+assert(mock.selected == palette[2])
+pressGroup(1)
+assert(lina.closed and not other.closed)
+canvas.onmousedown{x=70, y=53, button=1}
+assert(appMock.fgColor.index == 0)
+other.restore()
+assert(other.closed and not common.closed)
+appMock.sprite = {palettes={entries}}
+tick()
+assert(common.closed)
 print("Layout OK")
